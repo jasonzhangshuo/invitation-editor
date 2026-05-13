@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开学典礼邀请函编辑器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'PingFang SC','Microsoft YaHei',sans-serif;
+  background: #111827;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 40px;
+}
+h1 { color:#ffd700; font-size:20px; margin-bottom:20px; letter-spacing:2px; }
+.layout { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; justify-content:center; width:100%; max-width:1200px; }
+
+.panel { background:#1e2a3a; border:1px solid #ffffff12; border-radius:14px; padding:20px 18px; flex-shrink:0; width:268px; }
+.panel-title { color:#ffd700; font-size:13px; font-weight:bold; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #ffffff10; letter-spacing:1px; }
+.sep { height:1px; background:#ffffff10; margin:14px 0; }
+
+.field-row { margin-bottom:11px; }
+.field-row label { display:block; color:#7a8faa; font-size:11.5px; margin-bottom:4px; }
+.field-row input[type=text], .field-row select, .field-row textarea {
+  width:100%; background:#0d1f33; border:1px solid #ffffff15; border-radius:7px;
+  padding:8px 11px; color:#e0e8f0; font-size:13px; outline:none; resize:none;
+}
+.field-row input[type=text]:focus, .field-row select:focus, .field-row textarea:focus { border-color:#ffd70060; }
+.field-row textarea { min-height:110px; line-height:1.7; }
+.field-row input[type=color] { width:44px; height:30px; border:none; border-radius:6px; cursor:pointer; padding:0; }
+.row { display:flex; gap:8px; align-items:center; }
+.field-row input[type=range] { flex:1; accent-color:#ffd700; cursor:pointer; }
+.size-val { color:#ffd700; font-size:12px; min-width:32px; text-align:right; }
+
+.btn { padding:9px 14px; border:none; border-radius:8px; font-size:13px; font-weight:bold; cursor:pointer; transition:all 0.15s; }
+.btn-ghost { background:transparent; color:#7a8faa; border:1px solid #ffffff15; }
+.btn-ghost:hover { background:#ffffff08; }
+.btn-primary { background:#1a4a7a; color:#7ab8f0; border:1px solid #2a6aaa30; }
+.btn-primary:hover { background:#1e5a8a; }
+.btn-danger { background:#2a0a0a; color:#ff7070; border:1px solid #ff606020; }
+.btn-danger:hover { background:#3a1010; }
+.btn-gold { background:linear-gradient(135deg,#b8860b,#ffd700,#b8860b); color:#2a1500; }
+.btn-gold:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(255,215,0,0.35); }
+.btn-green { background:#0d2e1a; color:#4adc8a; border:1px solid #4adc8a25; }
+.btn-green:hover { background:#103520; }
+.btn-full { width:100%; display:block; text-align:center; padding:11px; }
+
+.label-list { max-height:130px; overflow-y:auto; margin-bottom:8px; }
+.label-item { display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:7px; cursor:pointer; margin-bottom:4px; background:#0d1f33; border:1px solid #ffffff10; color:#c0ccdd; font-size:12px; transition:all 0.1s; }
+.label-item.active { background:#1a3a5a; border-color:#ffd70060; color:#ffd700; }
+.label-item .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+
+.names-preview { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; max-height:80px; overflow-y:auto; }
+.name-tag { background:#0d2e1a; color:#4adc8a; border:1px solid #4adc8a25; padding:3px 9px; border-radius:20px; font-size:12px; }
+
+.progress-wrap { margin-top:10px; display:none; }
+.progress-bar-bg { background:#0d1f33; border-radius:6px; height:10px; overflow:hidden; }
+.progress-bar-fill { background:linear-gradient(90deg,#1a7a4a,#4adc8a); height:100%; width:0%; transition:width 0.2s; border-radius:6px; }
+.progress-text { color:#7a8faa; font-size:11.5px; margin-top:5px; text-align:center; }
+
+#canvas-area { position:relative; overflow:hidden; flex-shrink:0; border-radius:8px; box-shadow:0 16px 50px rgba(0,0,0,0.5); user-select:none; }
+#canvas-area img { display:block; width:420px; height:auto; pointer-events:none; }
+.text-label { position:absolute; cursor:move; white-space:nowrap; line-height:1; }
+.text-label.selected { outline:2px dashed rgba(255,255,255,0.65); outline-offset:4px; }
+
+.tabs { display:flex; gap:4px; margin-bottom:14px; }
+.tab-btn { flex:1; padding:7px; border:1px solid #ffffff12; border-radius:7px; background:#0d1f33; color:#7a8faa; font-size:12px; cursor:pointer; text-align:center; }
+.tab-btn.active { background:#1a4a7a; border-color:#2a6aaa40; color:#7ab8f0; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+</style>
+</head>
+<body>
+<h1>✦ 邀请函批量生成器 ✦</h1>
+<div class="layout">
+
+  <div class="panel">
+    <div class="tabs">
+      <div class="tab-btn active" onclick="switchTab('edit')" id="tab-btn-edit">✏️ 编辑模板</div>
+      <div class="tab-btn" onclick="switchTab('batch')" id="tab-btn-batch">📋 批量生成</div>
+    </div>
+
+    <!-- 编辑模板 -->
+    <div class="tab-content active" id="tab-edit">
+      <div class="panel-title">🏷️ 文字标签</div>
+      <div class="label-list" id="label-list"></div>
+      <div class="row" style="gap:6px;margin-bottom:10px;">
+        <button class="btn btn-primary" style="flex:1;" onclick="addLabel()">＋ 新增</button>
+        <button class="btn btn-danger" style="flex:1;" onclick="deleteSelected()">✕ 删除</button>
+      </div>
+      <div class="sep"></div>
+      <div class="panel-title">✏️ 编辑选中标签</div>
+      <div class="field-row">
+        <label>文字内容（预览用）</label>
+        <input type="text" id="ctrl-text" placeholder="输入姓名预览" oninput="applyCtrl('text')">
+      </div>
+      <div class="field-row">
+        <label>字体</label>
+        <select id="ctrl-font" onchange="applyCtrl('font')">
+          <option value="STKaiti,KaiTi,serif">楷体</option>
+          <option value="STSong,SimSun,serif">宋体</option>
+          <option value="STHeiti,SimHei,sans-serif">黑体</option>
+          <option value="'PingFang SC','Microsoft YaHei',sans-serif" selected>苹方/雅黑</option>
+          <option value="Georgia,serif">Georgia</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label>字号</label>
+        <div class="row">
+          <input type="range" id="ctrl-size" min="10" max="80" value="22" oninput="applyCtrl('size')">
+          <span class="size-val" id="size-val">22px</span>
+        </div>
+      </div>
+      <div class="field-row">
+        <label>颜色</label>
+        <div class="row">
+          <input type="color" id="ctrl-color" value="#8b4513" oninput="applyCtrl('color')">
+          <input type="text" id="ctrl-color-hex" value="#8b4513" oninput="syncHex()" style="flex:1;">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="row" style="gap:6px;">
+          <button class="btn btn-ghost" style="flex:1;" id="btn-bold" onclick="toggleStyle('bold')"><b>B 加粗</b></button>
+          <button class="btn btn-ghost" style="flex:1;" id="btn-italic" onclick="toggleStyle('italic')"><i>I 斜体</i></button>
+        </div>
+      </div>
+      <div class="sep"></div>
+      <button class="btn btn-gold btn-full" onclick="exportSingle()">⬇ 导出当前预览</button>
+    </div>
+
+    <!-- 批量生成 -->
+    <div class="tab-content" id="tab-batch">
+      <div class="panel-title">📋 导入名单</div>
+      <div class="field-row">
+        <label>粘贴名单（每行一个名字）</label>
+        <textarea id="names-input" placeholder="张伟&#10;李娜&#10;王芳&#10;刘洋&#10;..." oninput="parseNames()"></textarea>
+      </div>
+      <div id="names-preview-wrap" style="display:none;">
+        <div style="color:#7a8faa;font-size:11.5px;margin-bottom:6px;">
+          已识别 <span id="names-count" style="color:#4adc8a;font-weight:bold;">0</span> 个名字：
+        </div>
+        <div class="names-preview" id="names-preview"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="field-row">
+        <label>选择要替换名字的标签</label>
+        <div id="batch-label-checks" style="margin-top:4px;"></div>
+      </div>
+      <div class="sep"></div>
+      <button class="btn btn-green btn-full" onclick="batchExport()" id="batch-btn">📦 批量生成并下载 ZIP</button>
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+        <div class="progress-text" id="progress-text">准备中...</div>
+      </div>
+      <p style="color:#334455;font-size:11px;margin-top:10px;line-height:1.6;text-align:center;">先在「编辑模板」调好位置字体颜色<br>再回这里批量生成</p>
+    </div>
+  </div>
+
+  <!-- 海报预览 -->
+  <div id="canvas-area">
+    <img id="bg-img" src="./邀请函底图.png" alt="邀请函底图" draggable="false" crossorigin="anonymous">
+  </div>
+</div>
+
+<script>
+var labels = [];
+var selectedId = null;
+var parsedNames = [];
+
+function genId() { return 'L' + Date.now() + Math.random().toString(36).slice(2,5); }
+
+// ===== Tab =====
+function switchTab(t) {
+  document.getElementById('tab-btn-edit').classList.toggle('active', t === 'edit');
+  document.getElementById('tab-btn-batch').classList.toggle('active', t === 'batch');
+  document.getElementById('tab-edit').classList.toggle('active', t === 'edit');
+  document.getElementById('tab-batch').classList.toggle('active', t === 'batch');
+  if (t === 'batch') renderBatchChecks();
+}
+
+// ===== 标签管理 =====
+function addLabel(cfg) {
+  cfg = cfg || {};
+  var img = document.getElementById('bg-img');
+  var iw = img.offsetWidth, ih = img.offsetHeight;
+  var lbl = {
+    id: genId(),
+    text: cfg.text || '姓名',
+    x: cfg.x !== undefined ? cfg.x : Math.round(iw * 0.35),
+    y: cfg.y !== undefined ? cfg.y : Math.round(ih * 0.38),
+    color: cfg.color || '#8b4513',
+    font: cfg.font || 'STKaiti,KaiTi,serif',
+    size: cfg.size || 22,
+    bold: cfg.bold || false,
+    italic: cfg.italic || false,
+    isBatchTarget: cfg.isBatchTarget !== undefined ? cfg.isBatchTarget : true
+  };
+  labels.push(lbl);
+  mountLabel(lbl);
+  renderList();
+  selectLabel(lbl.id);
+  return lbl;
+}
+
+function mountLabel(lbl) {
+  var el = document.getElementById(lbl.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = lbl.id;
+    el.className = 'text-label';
+    el.addEventListener('mousedown', function(e) { startDrag(e, lbl.id); });
+    el.addEventListener('click', function(e) { e.stopPropagation(); selectLabel(lbl.id); });
+    document.getElementById('canvas-area').appendChild(el);
+  }
+  applyLabelStyle(lbl);
+}
+
+function applyLabelStyle(lbl) {
+  var el = document.getElementById(lbl.id);
+  if (!el) return;
+  el.textContent = lbl.text;
+  el.style.left = lbl.x + 'px';
+  el.style.top = lbl.y + 'px';
+  el.style.color = lbl.color;
+  el.style.fontFamily = lbl.font;
+  el.style.fontSize = lbl.size + 'px';
+  el.style.fontWeight = lbl.bold ? 'bold' : 'normal';
+  el.style.fontStyle = lbl.italic ? 'italic' : 'normal';
+}
+
+function renderList() {
+  var list = document.getElementById('label-list');
+  list.innerHTML = '';
+  labels.forEach(function(lbl) {
+    var d = document.createElement('div');
+    d.className = 'label-item' + (lbl.id === selectedId ? ' active' : '');
+    d.innerHTML = '<div class="dot" style="background:' + lbl.color + '"></div><span>' + (lbl.text || '(空)') + '</span>';
+    d.onclick = function() { selectLabel(lbl.id); };
+    list.appendChild(d);
+  });
+}
+
+function selectLabel(id) {
+  selectedId = id;
+  document.querySelectorAll('.text-label').forEach(function(el) { el.classList.remove('selected'); });
+  var el = document.getElementById(id);
+  if (el) el.classList.add('selected');
+  var lbl = labels.find(function(l) { return l.id === id; });
+  if (lbl) {
+    document.getElementById('ctrl-text').value = lbl.text;
+    document.getElementById('ctrl-font').value = lbl.font;
+    document.getElementById('ctrl-size').value = lbl.size;
+    document.getElementById('size-val').textContent = lbl.size + 'px';
+    document.getElementById('ctrl-color').value = lbl.color;
+    document.getElementById('ctrl-color-hex').value = lbl.color;
+    document.getElementById('btn-bold').style.background = lbl.bold ? '#1a4a7a' : '';
+    document.getElementById('btn-italic').style.background = lbl.italic ? '#1a4a7a' : '';
+  }
+  renderList();
+}
+
+function applyCtrl(prop) {
+  if (!selectedId) return;
+  var lbl = labels.find(function(l) { return l.id === selectedId; });
+  if (!lbl) return;
+  if (prop === 'text') lbl.text = document.getElementById('ctrl-text').value;
+  if (prop === 'font') lbl.font = document.getElementById('ctrl-font').value;
+  if (prop === 'size') {
+    lbl.size = parseInt(document.getElementById('ctrl-size').value);
+    document.getElementById('size-val').textContent = lbl.size + 'px';
+  }
+  if (prop === 'color') {
+    lbl.color = document.getElementById('ctrl-color').value;
+    document.getElementById('ctrl-color-hex').value = lbl.color;
+  }
+  applyLabelStyle(lbl);
+  renderList();
+}
+
+function syncHex() {
+  var hex = document.getElementById('ctrl-color-hex').value;
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    document.getElementById('ctrl-color').value = hex;
+    if (selectedId) {
+      var lbl = labels.find(function(l) { return l.id === selectedId; });
+      if (lbl) { lbl.color = hex; applyLabelStyle(lbl); renderList(); }
+    }
+  }
+}
+
+function toggleStyle(prop) {
+  if (!selectedId) return;
+  var lbl = labels.find(function(l) { return l.id === selectedId; });
+  if (!lbl) return;
+  lbl[prop] = !lbl[prop];
+  document.getElementById('btn-' + prop).style.background = lbl[prop] ? '#1a4a7a' : '';
+  applyLabelStyle(lbl);
+}
+
+function deleteSelected() {
+  if (!selectedId) return;
+  var el = document.getElementById(selectedId);
+  if (el) el.remove();
+  labels = labels.filter(function(l) { return l.id !== selectedId; });
+  selectedId = null;
+  renderList();
+}
+
+// ===== 拖拽 =====
+function startDrag(e, id) {
+  e.preventDefault();
+  selectLabel(id);
+  var lbl = labels.find(function(l) { return l.id === id; });
+  var el = document.getElementById(id);
+  var areaRect = document.getElementById('canvas-area').getBoundingClientRect();
+  var ox = e.clientX - areaRect.left - lbl.x;
+  var oy = e.clientY - areaRect.top - lbl.y;
+  function onMove(ev) {
+    lbl.x = ev.clientX - areaRect.left - ox;
+    lbl.y = ev.clientY - areaRect.top - oy;
+    el.style.left = lbl.x + 'px';
+    el.style.top = lbl.y + 'px';
+  }
+  function onUp() {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  }
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+document.getElementById('canvas-area').addEventListener('click', function(e) {
+  if (e.target.id === 'canvas-area' || e.target.id === 'bg-img') {
+    selectedId = null;
+    document.querySelectorAll('.text-label').forEach(function(el) { el.classList.remove('selected'); });
+    renderList();
+  }
+});
+
+// ===== 名单解析 =====
+function parseNames() {
+  var raw = document.getElementById('names-input').value;
+  parsedNames = raw.split(/[\n，,、；;]+/).map(function(n) { return n.trim(); }).filter(function(n) { return n.length > 0; });
+  var wrap = document.getElementById('names-preview-wrap');
+  var preview = document.getElementById('names-preview');
+  var count = document.getElementById('names-count');
+  if (parsedNames.length === 0) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  count.textContent = parsedNames.length;
+  preview.innerHTML = parsedNames.slice(0, 30).map(function(n) { return '<span class="name-tag">' + n + '</span>'; }).join('');
+  if (parsedNames.length > 30) preview.innerHTML += '<span class="name-tag">...还有' + (parsedNames.length - 30) + '个</span>';
+}
+
+function renderBatchChecks() {
+  var wrap = document.getElementById('batch-label-checks');
+  wrap.innerHTML = '';
+  if (!labels.length) {
+    wrap.innerHTML = '<div style="color:#445566;font-size:12px;">请先在「编辑模板」添加文字标签</div>';
+    return;
+  }
+  labels.forEach(function(lbl) {
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:7px;';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = lbl.isBatchTarget; cb.id = 'cb_' + lbl.id;
+    cb.style.cssText = 'width:15px;height:15px;cursor:pointer;accent-color:#ffd700;';
+    cb.onchange = function() { lbl.isBatchTarget = cb.checked; };
+    var lb = document.createElement('label');
+    lb.htmlFor = 'cb_' + lbl.id;
+    lb.style.cssText = 'color:#c0ccdd;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:6px;';
+    lb.innerHTML = '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + lbl.color + '"></span>' + lbl.text;
+    row.appendChild(cb); row.appendChild(lb); wrap.appendChild(row);
+  });
+}
+
+// ===== Canvas 绘图 =====
+function drawCard(nameMap) {
+  var img = document.getElementById('bg-img');
+  var canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  var ctx = canvas.getContext('2d');
+  var scaleX = img.naturalWidth / img.offsetWidth;
+  var scaleY = img.naturalHeight / img.offsetHeight;
+  ctx.drawImage(img, 0, 0);
+  labels.forEach(function(lbl) {
+    var text = (lbl.isBatchTarget && nameMap && nameMap[lbl.id] !== undefined) ? nameMap[lbl.id] : lbl.text;
+    var fontSize = lbl.size * scaleX;
+    var fontStr = '';
+    if (lbl.italic) fontStr += 'italic ';
+    if (lbl.bold) fontStr += 'bold ';
+    fontStr += fontSize + 'px ' + lbl.font;
+    ctx.font = fontStr;
+    ctx.fillStyle = lbl.color;
+    ctx.textBaseline = 'top';
+    ctx.shadowColor = 'rgba(0,0,0,0.2)';
+    ctx.shadowBlur = 3 * scaleX;
+    ctx.fillText(text, lbl.x * scaleX, lbl.y * scaleY);
+    ctx.shadowBlur = 0;
+  });
+  return canvas;
+}
+
+// ===== 导出单张 =====
+function exportSingle() {
+  var canvas = drawCard(null);
+  var link = document.createElement('a');
+  var firstTarget = labels.find(function(l) { return l.isBatchTarget; });
+  var name = firstTarget ? firstTarget.text : '邀请函';
+  link.download = '开学典礼邀请函_' + name + '.png';
+  link.href = canvas.toDataURL('image/png', 1.0);
+  link.click();
+}
+
+// ===== 批量导出 =====
+async function batchExport() {
+  if (parsedNames.length === 0) {
+    alert('请先粘贴名单！');
+    return;
+  }
+  var targetLabels = labels.filter(function(l) { return l.isBatchTarget; });
+  if (targetLabels.length === 0) {
+    alert('请至少勾选一个要替换的文字标签！');
+    return;
+  }
+  var btn = document.getElementById('batch-btn');
+  var progressWrap = document.getElementById('progress-wrap');
+  var progressFill = document.getElementById('progress-fill');
+  var progressText = document.getElementById('progress-text');
+  btn.disabled = true;
+  btn.textContent = '⏳ 生成中...';
+  progressWrap.style.display = 'block';
+
+  var zip = new JSZip();
+  var folder = zip.folder('邀请函');
+  var total = parsedNames.length;
+
+  for (var i = 0; i < total; i++) {
+    var name = parsedNames[i];
+    var nameMap = {};
+    targetLabels.forEach(function(lbl) { nameMap[lbl.id] = name; });
+    var canvas = drawCard(nameMap);
+    var dataUrl = canvas.toDataURL('image/png', 1.0);
+    var base64Data = dataUrl.split(',')[1];
+    folder.file('开学典礼邀请函_' + name + '.png', base64Data, { base64: true });
+    var pct = Math.round((i + 1) / total * 100);
+    progressFill.style.width = pct + '%';
+    progressText.textContent = '正在生成 ' + (i + 1) + '/' + total + '：' + name + '（' + pct + '%）';
+    if (i % 5 === 0) await new Promise(function(r) { setTimeout(r, 10); });
+  }
+
+  progressText.textContent = '打包 ZIP 中...';
+  var blob = await zip.generateAsync({ type: 'blob' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = '开学典礼邀请函_共' + total + '份.zip';
+  link.click();
+  URL.revokeObjectURL(url);
+
+  progressFill.style.width = '100%';
+  progressText.textContent = '✅ 完成！共生成 ' + total + ' 张';
+  btn.textContent = '📦 批量生成并下载 ZIP';
+  btn.disabled = false;
+  setTimeout(function() { progressWrap.style.display = 'none'; }, 3000);
+}
+
+// ===== 初始化 =====
+window.addEventListener('load', function() {
+  var img = document.getElementById('bg-img');
+  function init() {
+    var iw = img.offsetWidth, ih = img.offsetHeight;
+    addLabel({ text:'姓名', x:Math.round(iw*0.38), y:Math.round(ih*0.387), color:'#8b4513', font:'STKaiti,KaiTi,serif', size:22 });
+    addLabel({ text:'姓名', x:Math.round(iw*0.25), y:Math.round(ih*0.508), color:'#8b4513', font:'STKaiti,KaiTi,serif', size:22 });
+    selectLabel(labels[0].id);
+  }
+  if (img.complete && img.naturalWidth) { init(); } else { img.onload = init; }
+});
+</script>
+</body>
+</html>
